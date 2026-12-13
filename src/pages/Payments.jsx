@@ -264,14 +264,22 @@ export default function Payments() {
         };
     });
 
-    const filterByNote = (list, term) => (list || []).filter(pay => pay.note?.toLowerCase().includes(term));
+    // Matches payment note, or amount when the term is numeric (ignores commas, ₪ and spaces)
+    const filterByNoteOrAmount = (list, term) => {
+        const numTerm = term.replace(/[,₪\s]/g, '');
+        const isNumeric = numTerm !== '' && !isNaN(Number(numTerm));
+        return (list || []).filter(pay =>
+            pay.note?.toLowerCase().includes(term) ||
+            (isNumeric && pay.amount != null && String(pay.amount).includes(numTerm))
+        );
+    };
 
-    // When matched only by note, notePayments holds the matching payments to display
-    const clientTerm = clientSearchTerm.toLowerCase();
+    // When matched only by note/amount, notePayments holds the matching payments to display
+    const clientTerm = clientSearchTerm.toLowerCase().trim();
     const filteredClientEvents = (clientSummary?.events || [])
         .map(ev => {
             if (!clientTerm || ev.title.toLowerCase().includes(clientTerm)) return ev;
-            const notePayments = filterByNote(ev.payments, clientTerm);
+            const notePayments = filterByNoteOrAmount(ev.payments, clientTerm);
             return notePayments.length > 0 ? { ...ev, notePayments } : null;
         })
         .filter(Boolean)
@@ -286,7 +294,7 @@ export default function Payments() {
     const filteredBalances = allBalances
         .map(b => {
             if (b.entity.name.toLowerCase().includes(term) || b.entity.displayRole.toLowerCase().includes(term)) return b;
-            const notePayments = filterByNote(b.entityPayments, term);
+            const notePayments = filterByNoteOrAmount(b.entityPayments, term);
             return notePayments.length > 0 ? { ...b, notePayments } : null;
         })
         .filter(Boolean)
@@ -457,7 +465,7 @@ export default function Payments() {
                             <FiSearch className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
                             <input
                                 type="text"
-                                placeholder="חיפוש לפי שם או הערה..."
+                                placeholder="חיפוש לפי שם, הערה או סכום..."
                                 value={searchTerm}
                                 onChange={e => { setSearchTerm(e.target.value); setSearchToggles({}); }}
                                 className="w-full bg-slate-800 border border-slate-700 rounded-xl pr-10 pl-4 py-2.5 text-slate-100 focus:outline-none focus:border-blue-500 transition"
@@ -617,7 +625,7 @@ export default function Payments() {
                                             <div className="p-4">
                                                 <p className="text-xs text-slate-500 font-medium mb-3">
                                                     היסטוריית תשלומים
-                                                    {notePayments && <span className="mr-2 text-blue-400">(מוצגים {notePayments.length} מתוך {entityPayments.length} לפי ההערה)</span>}
+                                                    {notePayments && <span className="mr-2 text-blue-400">(מוצגים {notePayments.length} מתוך {entityPayments.length} לפי החיפוש)</span>}
                                                 </p>
                                                 {shownPayments.length === 0 ? (
                                                     <p className="text-slate-600 text-sm">אין תשלומים עדיין.</p>
@@ -707,7 +715,7 @@ export default function Payments() {
                                 <FiSearch className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
                                 <input
                                     type="text"
-                                    placeholder="חיפוש לפי שם אירוע או הערה..."
+                                    placeholder="חיפוש לפי שם אירוע, הערה או סכום..."
                                     value={clientSearchTerm}
                                     onChange={e => setClientSearchTerm(e.target.value)}
                                     className="w-full bg-slate-800 border border-slate-700 rounded-xl pr-10 pl-4 py-2.5 text-slate-100 focus:outline-none focus:border-emerald-500 transition text-sm"
@@ -762,7 +770,7 @@ export default function Payments() {
 
                                     {ev.notePayments && (
                                         <p className="border-t border-slate-700 px-4 pt-2 text-xs text-blue-400">
-                                            מוצגים {ev.notePayments.length} מתוך {ev.payments.length} תשלומים לפי ההערה
+                                            מוצגים {ev.notePayments.length} מתוך {ev.payments.length} תשלומים לפי החיפוש
                                         </p>
                                     )}
                                     {ev.payments && ev.payments.length > 0 && (

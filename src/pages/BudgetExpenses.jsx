@@ -109,6 +109,9 @@ export default function BudgetExpenses() {
   const [linkSearch, setLinkSearch] = useState('');
   const [linkDropdownOpen, setLinkDropdownOpen] = useState(false);
 
+  // Expense list search (description, linked entity, receipt recipient or amount)
+  const [expenseSearch, setExpenseSearch] = useState('');
+
   const availableYears = useMemo(() => {
     const years = new Set();
     for (let y = currentYear - 2; y <= currentYear + 2; y++) years.add(y);
@@ -348,6 +351,17 @@ export default function BudgetExpenses() {
     return null;
   };
 
+  const expenseTerm = expenseSearch.toLowerCase().trim();
+  const expenseNumTerm = expenseTerm.replace(/[,₪\s]/g, '');
+  const expenseTermIsNumeric = expenseNumTerm !== '' && !isNaN(Number(expenseNumTerm));
+  const filteredExpenses = !expenseTerm ? expenses : expenses.filter(exp =>
+    exp.description?.toLowerCase().includes(expenseTerm) ||
+    getLinkedEntityName(exp)?.toLowerCase().includes(expenseTerm) ||
+    getReceiptRecipientName(exp)?.toLowerCase().includes(expenseTerm) ||
+    (expenseTermIsNumeric && exp.amount != null && String(exp.amount).includes(expenseNumTerm))
+  );
+  const filteredExpensesTotal = filteredExpenses.reduce((sum, exp) => sum + (exp.amount || 0), 0);
+
   if (loading) return (
     <div className="space-y-6">
       <div className="h-10 w-48 bg-slate-700 rounded-xl animate-pulse" />
@@ -555,11 +569,28 @@ export default function BudgetExpenses() {
           </button>
         </div>
 
+        {expenses.length > 0 && (
+          <div className="px-5 py-3 border-b border-slate-700">
+            <div className="relative sm:w-72">
+              <FiSearch className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                placeholder="חיפוש לפי פירוט, ספק/שותף או סכום..."
+                value={expenseSearch}
+                onChange={e => setExpenseSearch(e.target.value)}
+                className="w-full bg-slate-900 border border-slate-700 rounded-xl pr-10 pl-4 py-2.5 text-slate-100 focus:outline-none focus:border-red-400 transition text-sm"
+              />
+            </div>
+          </div>
+        )}
+
         {expenses.length === 0 ? (
           <div className="text-center py-12 text-slate-500">
             <FiTrendingDown size={36} className="mx-auto mb-3 text-slate-600" />
             <p>אין הוצאות להקה לשנה זו</p>
           </div>
+        ) : filteredExpenses.length === 0 ? (
+          <p className="text-center text-slate-500 py-12">לא נמצאו הוצאות.</p>
         ) : (
           <div className="divide-y divide-slate-700/60">
             {/* Table header */}
@@ -573,7 +604,7 @@ export default function BudgetExpenses() {
               <span className="col-span-1 text-left">סכום</span>
               <span className="col-span-1"></span>
             </div>
-            {expenses.map(exp => {
+            {filteredExpenses.map(exp => {
               const linkedName = getLinkedEntityName(exp);
               const recipientName = getReceiptRecipientName(exp);
               const hasReceipt = !!exp.receiptImageUrl;
@@ -683,8 +714,10 @@ export default function BudgetExpenses() {
             })}
             {/* Total row */}
             <div className="px-5 py-4 bg-slate-900/40 flex justify-between items-center">
-              <span className="text-slate-400 font-semibold text-sm">סה״כ הוצאות</span>
-              <span className="text-red-400 font-bold text-xl">₪{totalExpenses.toLocaleString()}</span>
+              <span className="text-slate-400 font-semibold text-sm">
+                {expenseTerm ? `סה״כ תוצאות חיפוש (${filteredExpenses.length} מתוך ${expenses.length})` : 'סה״כ הוצאות'}
+              </span>
+              <span className="text-red-400 font-bold text-xl">₪{(expenseTerm ? filteredExpensesTotal : totalExpenses).toLocaleString()}</span>
             </div>
           </div>
         )}
