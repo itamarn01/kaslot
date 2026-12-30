@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import api from '../api';
+import EventNotes from '../components/EventNotes';
 import { FiPlus, FiCalendar, FiMapPin, FiPhone, FiChevronDown, FiChevronUp, FiEdit2, FiTrash2, FiSearch, FiDownload, FiUpload, FiSend, FiRefreshCw, FiLink, FiX, FiDollarSign, FiEye, FiEyeOff } from 'react-icons/fi';
 import Select from 'react-select';
 import { EventsSkeleton } from '../components/Skeletons';
@@ -73,10 +74,10 @@ export default function Events() {
     const [isEditEventMode, setIsEditEventMode] = useState(false);
     const [isEditSupplierMode, setIsEditSupplierMode] = useState(false);
 
-    const [eventForm, setEventForm] = useState({ title: '', date: '', location: '', phone_number: '', totalPrice: '', currency: 'Shekel', eventType: 'חתונה', customPartners: false, participatingPartners: [] });
+    const [eventForm, setEventForm] = useState({ title: '', date: '', location: '', phone_number: '', totalPrice: '', currency: 'Shekel', eventType: 'חתונה', customPartners: false, participatingPartners: [], generalNote: '', partnersNote: '' });
     const [currentEventId, setCurrentEventId] = useState(null);
 
-    const [supplierForm, setSupplierForm] = useState({ supplierIds: [], expectedPay: '', currency: 'Shekel', isSubstitute: false, replacesPartnerId: '' });
+    const [supplierForm, setSupplierForm] = useState({ supplierIds: [], expectedPay: '', currency: 'Shekel', isSubstitute: false, replacesPartnerId: '', note: '' });
     const [currentParticipantId, setCurrentParticipantId] = useState(null);
     const [justAddedSuppliers, setJustAddedSuppliers] = useState([]); // suppliers added in current modal session
 
@@ -211,11 +212,12 @@ export default function Events() {
                     expectedPay: supplierForm.expectedPay,
                     currency: supplierForm.currency,
                     isSubstitute: supplierForm.isSubstitute,
-                    replacesPartnerId: supplierForm.isSubstitute ? supplierForm.replacesPartnerId : null
+                    replacesPartnerId: supplierForm.isSubstitute ? supplierForm.replacesPartnerId : null,
+                    note: supplierForm.note
                 };
                 await api.put(`/events/${currentEventId}/participants/${currentParticipantId}`, payload);
                 setIsSupplierModalOpen(false);
-                setSupplierForm({ supplierIds: [], expectedPay: '', currency: 'Shekel', isSubstitute: false, replacesPartnerId: '' });
+                setSupplierForm({ supplierIds: [], expectedPay: '', currency: 'Shekel', isSubstitute: false, replacesPartnerId: '', note: '' });
                 fetchData();
             } else {
                 // Add mode: loop over selected supplierIds
@@ -228,7 +230,8 @@ export default function Events() {
                         expectedPay: supplierForm.expectedPay || (s?.default_price ?? 0),
                         currency: supplierForm.currency || (s?.currency || 'Shekel'),
                         isSubstitute: supplierForm.isSubstitute,
-                        replacesPartnerId: supplierForm.isSubstitute ? supplierForm.replacesPartnerId : null
+                        replacesPartnerId: supplierForm.isSubstitute ? supplierForm.replacesPartnerId : null,
+                        note: supplierForm.note
                     });
                 }));
                 // Track what was just added for display in modal
@@ -238,7 +241,7 @@ export default function Events() {
                 });
                 setJustAddedSuppliers(prev => [...prev, ...addedNames]);
                 // Reset form but keep modal open for next entry
-                setSupplierForm({ supplierIds: [], expectedPay: '', currency: 'Shekel', isSubstitute: false, replacesPartnerId: '' });
+                setSupplierForm({ supplierIds: [], expectedPay: '', currency: 'Shekel', isSubstitute: false, replacesPartnerId: '', note: '' });
                 fetchData();
             }
         } catch (err) { alert(err.response?.data?.message || 'Error adding/updating supplier'); }
@@ -266,12 +269,14 @@ export default function Events() {
                 currency: ev.currency || 'Shekel',
                 eventType: ev.eventType || 'חתונה',
                 customPartners: ev.customPartners || false,
-                participatingPartners: ev.participatingPartners || []
+                participatingPartners: ev.participatingPartners || [],
+                generalNote: ev.generalNote || '',
+                partnersNote: ev.partnersNote || ''
             });
         } else {
             setIsEditEventMode(false);
             setCurrentEventId(null);
-            setEventForm({ title: '', date: '', location: '', phone_number: '', totalPrice: '', currency: 'Shekel', eventType: 'חתונה', customPartners: false, participatingPartners: [] });
+            setEventForm({ title: '', date: '', location: '', phone_number: '', totalPrice: '', currency: 'Shekel', eventType: 'חתונה', customPartners: false, participatingPartners: [], generalNote: '', partnersNote: '' });
         }
         setIsEventModalOpen(true);
     };
@@ -287,12 +292,13 @@ export default function Events() {
                 expectedPay: participant.expectedPay,
                 currency: participant.currency || 'Shekel',
                 isSubstitute: participant.isSubstitute || false,
-                replacesPartnerId: participant.replacesPartnerId || ''
+                replacesPartnerId: participant.replacesPartnerId || '',
+                note: participant.note || ''
             });
         } else {
             setIsEditSupplierMode(false);
             setCurrentParticipantId(null);
-            setSupplierForm({ supplierIds: [], expectedPay: '', currency: 'Shekel', isSubstitute: false, replacesPartnerId: '' });
+            setSupplierForm({ supplierIds: [], expectedPay: '', currency: 'Shekel', isSubstitute: false, replacesPartnerId: '', note: '' });
         }
         setIsSupplierModalOpen(true);
     };
@@ -853,6 +859,11 @@ export default function Events() {
 
                                         {isExpanded && (
                                             <div className="p-5 border-t border-slate-700 bg-slate-900/50">
+                                                {(ev.generalNote || ev.partnersNote) && (
+                                                    <div className="mb-4">
+                                                        <EventNotes general={ev.generalNote} partners={ev.partnersNote} />
+                                                    </div>
+                                                )}
                                                 <div className="flex justify-between items-center mb-4">
                                                     <h4 className="font-bold text-slate-300">הרכב / ספקים באירוע:</h4>
                                                     {ev.participants && ev.participants.length > 0 && (
@@ -887,6 +898,7 @@ export default function Events() {
                                                                         <div className="flex gap-4 text-sm mt-1">
                                                                             <span>סיכום: <strong className="text-blue-400">{getCurrencySymbol(p.currency)}{p.expectedPay}</strong></span>
                                                                         </div>
+                                                                        <EventNotes personal={p.note} />
                                                                     </div>
                                                                     <div className="flex items-center gap-1">
                                                                         <button
@@ -1049,7 +1061,7 @@ export default function Events() {
             {/* CREATE / EDIT EVENT MODAL */}
             {isEventModalOpen && (
                 <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-                    <div className="bg-slate-800 p-6 rounded-2xl w-full max-w-md border border-slate-700 shadow-2xl">
+                    <div className="bg-slate-800 p-6 rounded-2xl w-full max-w-md border border-slate-700 shadow-2xl max-h-[90vh] overflow-y-auto">
                         <h3 className="text-2xl font-bold mb-4">{isEditEventMode ? 'ערוך אירוע' : 'אירוע חדש'}</h3>
                         <form onSubmit={handleCreateOrUpdateEvent} className="space-y-4">
                             <div className="grid grid-cols-2 gap-4">
@@ -1148,6 +1160,16 @@ export default function Events() {
                                     </select>
                                 </div>
                             </div>
+                            <div>
+                                <label className="block text-sm font-medium text-slate-400 mb-1">הערה כללית (לא חובה)</label>
+                                <textarea rows={2} value={eventForm.generalNote} onChange={e => setEventForm({ ...eventForm, generalNote: e.target.value })} placeholder="לדוגמה: להעביר חשבונית על האירוע למשרד עד ה-9.1" className="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2.5 text-slate-100 focus:outline-none focus:border-emerald-500" />
+                                <p className="text-xs text-slate-500 mt-1">תוצג לכל הנגנים, הספקים והשותפים בדוח שלהם</p>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-slate-400 mb-1">הערה לשותפים (לא חובה)</label>
+                                <textarea rows={2} value={eventForm.partnersNote} onChange={e => setEventForm({ ...eventForm, partnersNote: e.target.value })} placeholder="לדוגמה: שם הלקוח לרישום על החשבונית" className="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2.5 text-slate-100 focus:outline-none focus:border-violet-500" />
+                                <p className="text-xs text-slate-500 mt-1">תוצג רק בדוחות של השותפים</p>
+                            </div>
                             <div className="flex justify-end gap-3 mt-6">
                                 <button type="button" onClick={() => setIsEventModalOpen(false)} className="px-4 py-2 text-slate-400">ביטול</button>
                                 <button type="submit" className="px-6 py-2 bg-emerald-500 hover:bg-emerald-600 rounded-lg text-white font-medium">שמור</button>
@@ -1162,7 +1184,7 @@ export default function Events() {
                 <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
                     <div className="bg-slate-800 p-6 rounded-2xl w-full max-w-md border border-slate-700 shadow-2xl max-h-[90vh] overflow-y-auto">
                         <div className="flex items-center justify-between mb-4">
-                            <h3 className="text-2xl font-bold">{isEditSupplierMode ? 'ערוך שכר מסוכם' : 'הוסף נגן/ספק לאירוע'}</h3>
+                            <h3 className="text-2xl font-bold">{isEditSupplierMode ? 'ערוך נגן/ספק באירוע' : 'הוסף נגן/ספק לאירוע'}</h3>
                             {!isEditSupplierMode && (
                                 <button
                                     type="button"
@@ -1286,6 +1308,12 @@ export default function Events() {
                                     )}
                                 </div>
                             )}
+
+                            <div>
+                                <label className="block text-sm font-medium text-slate-400 mb-1">הערה אישית (לא חובה)</label>
+                                <textarea rows={2} value={supplierForm.note} onChange={e => setSupplierForm({ ...supplierForm, note: e.target.value })} placeholder="לדוגמה: נא להגיע שעה לפני כולם" className="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2.5 text-slate-100 focus:outline-none focus:border-blue-500" />
+                                <p className="text-xs text-slate-500 mt-1">תוצג רק לנגן/ספק הזה בדוח שלו, עבור אירוע זה{(supplierForm.supplierIds || []).length > 1 ? '. בחרת כמה נגנים, וכולם יקבלו את אותה הערה' : ''}</p>
+                            </div>
 
                             <div className="flex justify-end gap-3 mt-4">
                                 {isEditSupplierMode ? (

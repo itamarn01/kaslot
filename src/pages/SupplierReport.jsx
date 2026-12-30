@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import api from '../api';
+import EventNotes from '../components/EventNotes';
 import { FiCalendar, FiMapPin, FiUser, FiCreditCard, FiLink, FiPhone, FiFileText, FiKey, FiCheckCircle, FiAlertCircle, FiX, FiExternalLink, FiEdit2 } from 'react-icons/fi';
 
 const MORNING_STORAGE_KEY = 'morning_api_creds';
@@ -416,6 +417,8 @@ export default function SupplierReport() {
                                                 <div className="text-[10px] text-slate-500">שכר לאירוע</div>
                                             </div>
                                         </div>
+
+                                        <EventNotes general={ev.generalNote} personal={ev.personalNote} />
 
                                         {/* Morning Invoice Button */}
                                         {morningToken && (
