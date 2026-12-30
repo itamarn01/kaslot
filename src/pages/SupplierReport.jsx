@@ -13,6 +13,7 @@ export default function SupplierReport() {
 
     // Morning API state
     const [morningToken, setMorningToken] = useState(null);
+    const [morningExpiresAt, setMorningExpiresAt] = useState(0); // unix seconds
     const [morningConnecting, setMorningConnecting] = useState(false);
     const [morningError, setMorningError] = useState('');
     const [morningCreds, setMorningCreds] = useState({ apiId: '', apiSecret: '' });
@@ -31,8 +32,10 @@ export default function SupplierReport() {
         try {
             const saved = localStorage.getItem(`${MORNING_STORAGE_KEY}_${id}`);
             if (saved) {
-                const { token, apiId } = JSON.parse(saved);
-                if (token) { setMorningToken(token); setMorningCreds(prev => ({ ...prev, apiId: apiId || '' })); }
+                const { token, apiId, expiresAt } = JSON.parse(saved);
+                setMorningCreds(prev => ({ ...prev, apiId: apiId || '' }));
+                // Morning tokens last about an hour; an expired one needs a new login
+                if (token && expiresAt > Date.now() / 1000) { setMorningToken(token); setMorningExpiresAt(expiresAt); }
             }
         } catch {}
     }, [id]);
@@ -56,10 +59,11 @@ export default function SupplierReport() {
         setMorningError('');
         try {
             const res = await api.post('/morning/token', { apiId: morningCreds.apiId, apiSecret: morningCreds.apiSecret });
-            const token = res.data.token;
+            const { token, expiresAt } = res.data;
             setMorningToken(token);
+            setMorningExpiresAt(expiresAt);
             setShowMorningForm(false);
-            localStorage.setItem(`${MORNING_STORAGE_KEY}_${id}`, JSON.stringify({ token, apiId: morningCreds.apiId }));
+            localStorage.setItem(`${MORNING_STORAGE_KEY}_${id}`, JSON.stringify({ token, expiresAt, apiId: morningCreds.apiId }));
         } catch (err) {
             setMorningError(err.response?.data?.message || 'שגיאה בהתחברות');
         } finally {
@@ -67,8 +71,15 @@ export default function SupplierReport() {
         }
     };
 
+    const requireMorningReconnect = () => {
+        setMorningToken(null);
+        setMorningError('החיבור למורנינג פג תוקף. יש להתחבר מחדש ואז להפיק את החשבונית שוב.');
+        setShowMorningForm(true);
+    };
+
     const handleCreateInvoice = async (evId, customDate, customDescription, amount, invoiceType, clientName) => {
         if (!morningToken) return;
+        if (morningExpiresAt <= Date.now() / 1000) { requireMorningReconnect(); return; }
         setInvoiceLoading(prev => ({ ...prev, [evId]: true }));
         setEditingInvoice(null);
         try {
@@ -83,6 +94,7 @@ export default function SupplierReport() {
             });
             setInvoiceResults(prev => ({ ...prev, [evId]: { success: true, url: res.data.url } }));
         } catch (err) {
+            if (err.response?.status === 401) { requireMorningReconnect(); return; }
             const msg = err.response?.data?.message || 'שגיאה בהפקת החשבונית';
             setInvoiceResults(prev => ({ ...prev, [evId]: { success: false, error: msg } }));
         } finally {
