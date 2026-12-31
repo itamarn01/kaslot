@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import api from '../api';
 import { FiTrendingUp, FiCreditCard, FiActivity, FiUsers } from 'react-icons/fi';
+import InvoiceSummary from '../components/InvoiceSummary';
 import { DashboardSkeleton } from '../components/Skeletons';
 import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Legend, ResponsiveContainer,
@@ -291,6 +292,8 @@ export default function Dashboard() {
                     </div>
                 </div>
             )}
+
+            <InvoiceSummary year={selectedYear} years={availableYears} onYearChange={setSelectedYear} />
 
             {/* Client Payments Overview */}
             {clientSummary && clientSummary.events?.length > 0 && (

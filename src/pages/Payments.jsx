@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api';
+import InvoicePartnerSelect from '../components/InvoicePartnerSelect';
 import { FiPlus, FiSearch, FiShare2, FiCreditCard, FiTrash2, FiChevronDown, FiChevronUp, FiPieChart, FiX, FiEdit2, FiLink } from 'react-icons/fi';
 import { PaymentsSkeleton } from '../components/Skeletons';
 
@@ -20,7 +21,7 @@ export default function Payments() {
     const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
     const [selectedEntity, setSelectedEntity] = useState(null);
     const [paymentEditId, setPaymentEditId] = useState(null);
-    const [paymentForm, setPaymentForm] = useState({ amount: '', currency: 'Shekel', method: 'Cash', note: '', type: 'general', direction: 'payment', date: new Date().toISOString().split('T')[0] });
+    const [paymentForm, setPaymentForm] = useState({ amount: '', currency: 'Shekel', method: 'Cash', note: '', type: 'general', direction: 'payment', date: new Date().toISOString().split('T')[0], receiptRecipientPartnerId: '' });
 
     // Active sub-tab
     const [activeTab, setActiveTab] = useState('suppliers');
@@ -316,13 +317,17 @@ export default function Payments() {
                 type: editPayment.method === 'Loan' ? 'loan' : 'general',
                 direction: editPayment.direction || 'payment',
                 date: new Date(editPayment.date).toISOString().split('T')[0],
+                receiptRecipientPartnerId: editPayment.receiptRecipientPartnerId || '',
             });
         } else {
             setPaymentEditId(null);
-            setPaymentForm({ amount: '', currency: 'Shekel', method: 'Cash', note: '', type: 'general', direction: 'payment', date: new Date().toISOString().split('T')[0] });
+            setPaymentForm({ amount: '', currency: 'Shekel', method: 'Cash', note: '', type: 'general', direction: 'payment', date: new Date().toISOString().split('T')[0], receiptRecipientPartnerId: '' });
         }
         setIsPaymentModalOpen(true);
     };
+
+    // Loans and debts are not purchases, so no invoice is received for them
+    const canHaveInvoice = paymentForm.direction === 'payment' && paymentForm.type !== 'loan';
 
     const handleAddPayment = async (e) => {
         e.preventDefault();
@@ -334,6 +339,7 @@ export default function Payments() {
                 date: paymentForm.date,
                 note: paymentForm.note || (paymentForm.type === 'loan' ? 'הלוואה' : ''),
                 direction: paymentForm.direction,
+                receiptRecipientPartnerId: canHaveInvoice ? paymentForm.receiptRecipientPartnerId || null : null,
             };
             if (paymentEditId) {
                 // Keep the entity IDs from the existing payment
@@ -647,6 +653,9 @@ export default function Payments() {
                                                                             {pay.eventId?.title && ` • ${pay.eventId.title}`}
                                                                             {pay.note && ` • ${pay.note}`}
                                                                         </p>
+                                                                        {pay.receiptRecipientPartnerId && (
+                                                                            <p className="text-xs text-violet-400">🧾 חשבונית ל: {partners.find(pt => pt._id === pay.receiptRecipientPartnerId)?.name || 'שותף שנמחק'}</p>
+                                                                        )}
                                                                     </div>
                                                                 </div>
                                                                 <div className="flex items-center gap-3">
@@ -864,7 +873,7 @@ export default function Payments() {
             {/* ===== SUPPLIER PAYMENT MODAL ===== */}
             {isPaymentModalOpen && selectedEntity && (
                 <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-                    <div className="bg-slate-800 p-6 rounded-2xl w-full max-w-md border border-slate-700 shadow-2xl">
+                    <div className="bg-slate-800 p-6 rounded-2xl w-full max-w-md border border-slate-700 shadow-2xl max-h-[90vh] overflow-y-auto">
                         <div className="flex items-center gap-3 mb-5">
                             <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-sm ${selectedEntity.type === 'partner' ? 'bg-gradient-to-br from-violet-500 to-purple-600' : 'bg-gradient-to-br from-blue-500 to-emerald-600'}`}>
                                 {selectedEntity.type === 'partner' ? <FiPieChart size={18} /> : selectedEntity.name.charAt(0)}
@@ -949,6 +958,14 @@ export default function Payments() {
                                 <label className="block text-sm font-medium text-slate-400 mb-1">הערה (לא חובה)</label>
                                 <input type="text" value={paymentForm.note} onChange={e => setPaymentForm({ ...paymentForm, note: e.target.value })} placeholder="תשלום חודשי, עבור הופעה..." className="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2.5 text-slate-100 focus:outline-none focus:border-blue-500" />
                             </div>
+
+                            {canHaveInvoice && (
+                                <InvoicePartnerSelect
+                                    partners={partners}
+                                    value={paymentForm.receiptRecipientPartnerId}
+                                    onChange={partnerId => setPaymentForm({ ...paymentForm, receiptRecipientPartnerId: partnerId })}
+                                />
+                            )}
 
                             <div className="flex justify-end gap-3 mt-2">
                                 <button type="button" onClick={() => setIsPaymentModalOpen(false)} className="px-4 py-2 text-slate-400 hover:text-white transition">ביטול</button>
