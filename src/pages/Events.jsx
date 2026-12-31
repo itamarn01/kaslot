@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import api from '../api';
 import EventNotes from '../components/EventNotes';
+import InvoicePartnerSelect from '../components/InvoicePartnerSelect';
 import { FiPlus, FiCalendar, FiMapPin, FiPhone, FiChevronDown, FiChevronUp, FiEdit2, FiTrash2, FiSearch, FiDownload, FiUpload, FiSend, FiRefreshCw, FiLink, FiX, FiDollarSign, FiEye, FiEyeOff } from 'react-icons/fi';
 import Select from 'react-select';
 import { EventsSkeleton } from '../components/Skeletons';
@@ -115,7 +116,7 @@ export default function Events() {
     const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
     const [isEditExpenseMode, setIsEditExpenseMode] = useState(false);
     const [currentExpenseId, setCurrentExpenseId] = useState(null);
-    const [expenseForm, setExpenseForm] = useState({ description: '', amount: '', currency: 'Shekel', date: '', method: 'Credit Card', supplierId: '', partnerId: '' });
+    const [expenseForm, setExpenseForm] = useState({ description: '', amount: '', currency: 'Shekel', date: '', method: 'Credit Card', supplierId: '', partnerId: '', receiptRecipientPartnerId: '' });
     const [expenseLinkSearch, setExpenseLinkSearch] = useState('');
     const [expenseLinkDropdownOpen, setExpenseLinkDropdownOpen] = useState(false);
 
@@ -519,14 +520,15 @@ export default function Events() {
                 date: expense.date ? expense.date.split('T')[0] : new Date().toISOString().split('T')[0],
                 method: expense.method || 'Credit Card',
                 supplierId: expense.supplierId?._id || expense.supplierId || '',
-                partnerId: expense.partnerId?._id || expense.partnerId || ''
+                partnerId: expense.partnerId?._id || expense.partnerId || '',
+                receiptRecipientPartnerId: expense.receiptRecipientPartnerId || ''
             });
             const linkName = expense.supplierId?.name || expense.partnerId?.name || '';
             setExpenseLinkSearch(linkName);
         } else {
             setIsEditExpenseMode(false);
             setCurrentExpenseId(null);
-            setExpenseForm({ description: '', amount: '', currency: 'Shekel', date: new Date().toISOString().split('T')[0], method: 'Credit Card', supplierId: '', partnerId: '' });
+            setExpenseForm({ description: '', amount: '', currency: 'Shekel', date: new Date().toISOString().split('T')[0], method: 'Credit Card', supplierId: '', partnerId: '', receiptRecipientPartnerId: '' });
             setExpenseLinkSearch('');
         }
         setIsExpenseModalOpen(true);
@@ -542,7 +544,8 @@ export default function Events() {
                 date: expenseForm.date,
                 method: expenseForm.method,
                 supplierId: expenseForm.supplierId || null,
-                partnerId: expenseForm.partnerId || null
+                partnerId: expenseForm.partnerId || null,
+                receiptRecipientPartnerId: expenseForm.receiptRecipientPartnerId || null
             };
             if (isEditExpenseMode) {
                 await api.put(`/events/${currentEventId}/expenses/${currentExpenseId}`, payload);
@@ -550,7 +553,7 @@ export default function Events() {
                 await api.post(`/events/${currentEventId}/expenses`, payload);
             }
             setIsExpenseModalOpen(false);
-            setExpenseForm({ description: '', amount: '', currency: 'Shekel', date: '', method: 'Credit Card', supplierId: '', partnerId: '' });
+            setExpenseForm({ description: '', amount: '', currency: 'Shekel', date: '', method: 'Credit Card', supplierId: '', partnerId: '', receiptRecipientPartnerId: '' });
             setExpenseLinkSearch('');
             fetchData();
         } catch (err) { alert(err.response?.data?.message || 'שגיאה בשמירת הוצאה'); }
@@ -940,6 +943,7 @@ export default function Events() {
                                                             {ev.expenses.map(exp => {
                                                                 const linkedName = exp.supplierId?.name || exp.partnerId?.name;
                                                                 const isPartnerLinked = !!exp.partnerId;
+                                                                const invoiceName = partners.find(pt => pt._id === exp.receiptRecipientPartnerId)?.name;
                                                                 const isSupplierLinked = !!exp.supplierId && !exp.partnerId;
                                                                 return (
                                                                     <div key={exp._id} className="bg-slate-800 p-3 rounded-xl border border-orange-500/20 flex justify-between items-start gap-3">
@@ -958,6 +962,7 @@ export default function Events() {
                                                                                         </span>
                                                                                     </>
                                                                                 )}
+                                                                                {invoiceName && <span className="text-violet-400">• 🧾 חשבונית ל: {invoiceName}</span>}
                                                                             </div>
                                                                         </div>
                                                                         <div className="flex items-center gap-2 flex-shrink-0">
@@ -1461,6 +1466,12 @@ export default function Events() {
                                     <p className="text-xs text-slate-500 mt-1">ללא קישור = שולם ע"י חשבון הלהקה, יופיע בהוצאות הכלליות בתקציב</p>
                                 )}
                             </div>
+
+                            <InvoicePartnerSelect
+                                partners={partners}
+                                value={expenseForm.receiptRecipientPartnerId}
+                                onChange={partnerId => setExpenseForm({ ...expenseForm, receiptRecipientPartnerId: partnerId })}
+                            />
 
                             <div className="flex justify-end gap-3 mt-4">
                                 <button

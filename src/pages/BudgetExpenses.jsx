@@ -815,6 +815,11 @@ export default function BudgetExpenses() {
                     <p className="text-xs text-slate-500 mt-0.5">
                       {exp.eventTitle} • {new Date(exp.eventDate).toLocaleDateString('he-IL')} • {PAYMENT_METHODS.find(m => m.value === exp.method)?.label || exp.method}
                     </p>
+                    {getReceiptRecipientName(exp) && (
+                      <p className="text-xs text-violet-400 mt-0.5 flex items-center gap-1">
+                        <FiUser size={10} /> חשבונית ל: {getReceiptRecipientName(exp)}
+                      </p>
+                    )}
                   </div>
                   <span className="text-orange-400 font-bold text-sm flex-shrink-0">₪{(exp.amount || 0).toLocaleString()}</span>
                 </div>
