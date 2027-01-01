@@ -428,6 +428,12 @@ export default function BudgetExpenses() {
         </div>
 
         <div className="p-5">
+          {summary?.previousYearDeficit && (
+            <div className="mb-4 bg-amber-500/10 border border-amber-500/30 text-amber-300 px-4 py-3 rounded-xl text-sm">
+              <span className="font-bold">📝 הערה: </span>
+              שנת {summary.previousYearDeficit.year} הסתיימה בגירעון של ₪{Math.round(summary.previousYearDeficit.amount).toLocaleString()}. לידיעה בלבד, לא משפיע על התקציב או על ההפחתות.
+            </div>
+          )}
           {budgetEditing ? (
             <form onSubmit={handleBudgetSave} className="space-y-4">
               {budgetError && (
