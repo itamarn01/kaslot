@@ -9,7 +9,7 @@ export default function Payments() {
     const [partners, setPartners] = useState([]);
     const [payments, setPayments] = useState([]);
     const [events, setEvents] = useState([]);
-    const [budgetSummary, setBudgetSummary] = useState(null);
+    const [budgetDeductions, setBudgetDeductions] = useState([]); // null when loading them failed
     const [bandExpenses, setBandExpenses] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
@@ -45,21 +45,20 @@ export default function Payments() {
 
     const fetchAll = async () => {
         try {
-            const currentYear = new Date().getFullYear();
             const [suppliersRes, partnersRes, paymentsRes, eventsRes, budgetRes, clientRes, expensesRes] = await Promise.all([
                 api.get('/suppliers'),
                 api.get('/partners'),
                 api.get('/payments'),
                 api.get('/events'),
-                api.get(`/budget/summary?year=${currentYear}`).catch(() => ({ data: null })),
+                api.get('/budget/deductions').catch(() => ({ data: null })),
                 api.get('/client-payments/summary').catch(() => ({ data: null })),
-                api.get(`/budget/expenses?year=${currentYear}`).catch(() => ({ data: [] })),
+                api.get('/budget/expenses').catch(() => ({ data: [] })),
             ]);
             setSuppliers(suppliersRes.data);
             setPartners(partnersRes.data);
             setPayments(paymentsRes.data);
             setEvents(eventsRes.data);
-            setBudgetSummary(budgetRes.data);
+            setBudgetDeductions(budgetRes.data);
             setClientSummary(clientRes.data);
             setBandExpenses(Array.isArray(expensesRes.data) ? expensesRes.data : []);
         } catch (err) {
@@ -153,13 +152,8 @@ export default function Payments() {
             };
         });
 
-    // Budget deduction map
-    const budgetDeductionMap = {};
-    if (budgetSummary?.budget && budgetSummary.monthsElapsed > 0) {
-        (budgetSummary.partnerDeductions || []).forEach(pd => {
-            budgetDeductionMap[pd._id] = pd.monthlyDeduction * budgetSummary.monthsElapsed;
-        });
-    }
+    // Budget deductions per partner, over all budget years
+    const budgetDeductionMap = Object.fromEntries((budgetDeductions || []).map(d => [d.partnerId, d]));
 
     // Build per-partner balance
     const partnerBalances = partners.map(p => {
@@ -228,7 +222,7 @@ export default function Payments() {
         const totalBandExpense = linkedExpenses.reduce((sum, e) => sum + e.amount, 0);
 
         const eventEarnings = { ...totalExpected };
-        const budgetDeduction = budgetDeductionMap[p._id] || 0;
+        const budgetDeduction = budgetDeductionMap[p._id]?.total || 0;
 
         const totalPaid = { Shekel: 0, Dollar: 0, Euro: 0 };
         const totalDebt = { Shekel: 0, Dollar: 0, Euro: 0 };
@@ -262,6 +256,7 @@ export default function Payments() {
             hasDebt: Object.values(balance).some(v => v > 0),
             hasCredit: Object.values(balance).some(v => v < 0),
             budgetDeduction,
+            budgetYears: budgetDeductionMap[p._id]?.years || [],
         };
     });
 
@@ -479,11 +474,17 @@ export default function Payments() {
                         </div>
                     </div>
 
+                    {budgetDeductions === null && (
+                        <div className="bg-red-500/10 border border-red-500/40 text-red-400 rounded-xl px-4 py-3 text-sm font-medium">
+                            ⚠️ לא ניתן לטעון את הפחתות התקציב. היתרות של השותפים מוצגות בלי ההפחתה וגבוהות מהסכום האמיתי. רענן את הדף לפני שאתה מעביר תשלום.
+                        </div>
+                    )}
+
                     <div className="space-y-3">
                         {filteredBalances.length === 0 && (
                             <p className="text-center text-slate-500 py-16">לא נמצאו שותפים או ספקים.</p>
                         )}
-                        {filteredBalances.map(({ entity, type, id, totalExpected, totalPaid, totalDebt, balance, entityPayments, notePayments, hasDebt, budgetDeduction, totalBandExpense, linkedExpenses, eventExpenseReimbursements, linkedEventExpensesList }) => {
+                        {filteredBalances.map(({ entity, type, id, totalExpected, totalPaid, totalDebt, balance, entityPayments, notePayments, hasDebt, budgetDeduction, budgetYears, totalBandExpense, linkedExpenses, eventExpenseReimbursements, linkedEventExpensesList }) => {
                             const isExpanded = notePayments ? (searchToggles[id] ?? true) : expandedEntityId === id;
                             const shownPayments = notePayments || entityPayments;
                             const toggleExpanded = () => notePayments
@@ -560,7 +561,7 @@ export default function Payments() {
                                                             )}
                                                             {type === 'partner' && cur === 'Shekel' && budgetDeduction > 0 && (
                                                                 <div className="flex justify-between">
-                                                                    <span className="text-slate-400 text-xs">הפחתת תקציב</span>
+                                                                    <span className="text-slate-400 text-xs">הפחתת תקציב ({budgetYears.map(y => y.year).join(', ')})</span>
                                                                     <span className="text-orange-400 font-semibold">-₪{Math.round(budgetDeduction).toLocaleString()}</span>
                                                                 </div>
                                                             )}

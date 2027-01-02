@@ -276,30 +276,30 @@ export default function PartnerReport() {
                     ))}
                 </div>
 
-                {/* Budget Deduction Card */}
-                {budgetInfo?.budget && budgetInfo.monthlyBudgetDeduction > 0 && (
-                    <div className="bg-slate-800 rounded-2xl border border-amber-500/20 overflow-hidden">
+                {/* Budget Deduction Cards */}
+                {(budgetInfo?.years || []).map(budgetYear => (
+                    <div key={budgetYear.year} className="bg-slate-800 rounded-2xl border border-amber-500/20 overflow-hidden">
                         <div className="p-4 border-b border-slate-700 flex items-center gap-2">
                             <FiDollarSign className="text-amber-400" />
-                            <h2 className="font-bold text-slate-100">ניכוי תקציב ({budgetInfo.budget.year})</h2>
+                            <h2 className="font-bold text-slate-100">ניכוי תקציב ({budgetYear.year})</h2>
                         </div>
                         <div className="p-4 space-y-2 text-sm">
                             <div className="flex justify-between">
                                 <span className="text-slate-400">תקציב שנתי (חלק {partner.percentage}%)</span>
-                                <span className="text-amber-400 font-medium">₪{Math.round(budgetInfo.budget.amount * partner.percentage / 100).toLocaleString()}</span>
+                                <span className="text-amber-400 font-medium">₪{Math.round(budgetYear.annualShare).toLocaleString()}</span>
                             </div>
                             <div className="flex justify-between">
                                 <span className="text-slate-400">ניכוי חודשי</span>
-                                <span className="text-orange-400 font-medium">-₪{budgetInfo.monthlyBudgetDeduction.toLocaleString('he-IL', { maximumFractionDigits: 2 })}</span>
+                                <span className="text-orange-400 font-medium">-₪{budgetYear.monthlyDeduction.toLocaleString('he-IL', { maximumFractionDigits: 2 })}</span>
                             </div>
                             <div className="flex justify-between border-t border-slate-700 pt-2">
-                                <span className="text-slate-300 font-semibold">ניכוי מצטבר ({budgetInfo.monthsElapsed} חודשים)</span>
-                                <span className="text-red-400 font-bold">-₪{budgetInfo.totalBudgetDeduction.toLocaleString()}</span>
+                                <span className="text-slate-300 font-semibold">ניכוי מצטבר ({budgetYear.monthsElapsed} חודשים)</span>
+                                <span className="text-red-400 font-bold">-₪{budgetYear.total.toLocaleString()}</span>
                             </div>
-                            <p className="text-xs text-slate-600 mt-1">ניכוי ב-{budgetInfo.budget.deductionDay} לכל חודש</p>
+                            <p className="text-xs text-slate-600 mt-1">ניכוי ב-{budgetYear.deductionDay} לכל חודש</p>
                         </div>
                     </div>
-                )}
+                ))}
 
                 {/* Payments */}
                 {payments.filter(p => p.direction !== 'debt').length > 0 && (
